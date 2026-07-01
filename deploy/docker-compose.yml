@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ledgergo
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ledgergo"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  ledgergo:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      LEDGERGO_ENV: development
+      LEDGERGO_HTTP_ADDR: ":8080"
+      LEDGERGO_DATABASE_URL: "postgres://postgres:postgres@db:5432/ledgergo?sslmode=disable"
+      LEDGERGO_JWT_SECRET: "dev-insecure-secret-change-me"
+      LEDGERGO_ISPB: "00000000"
+      # Point this at StreamPulse to switch the notifier from log to HTTP webhook:
+      # LEDGERGO_STREAMPULSE_URL: "http://streampulse:9000/events"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

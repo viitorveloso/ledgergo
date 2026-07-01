@@ -1,0 +1,22 @@
+# Binaries
+/bin/
+ledgergo
+mint-token
+*.exe
+
+# Test / coverage output
+coverage.out
+coverage.html
+*.test
+
+# Env & secrets
+.env
+.env.local
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Go
+vendor/

@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package streampulse.v1;
+
+option go_package = "github.com/viitorveloso/ledgergo/gen/streampulse/v1;streampulsev1";
+
+// NotificationService is StreamPulse's ingress. LedgerGo calls PushCredit once a
+// PIX credit is durably committed; StreamPulse fans it out to the recipient over
+// a WebSocket in real time.
+//
+// The running default in this repo uses an HTTP webhook transport so the whole
+// pipeline works without a protoc toolchain. To switch to gRPC:
+//
+//   1. Generate the stubs:
+//        protoc --go_out=. --go_opt=paths=source_relative \
+//               --go-grpc_out=. --go-grpc_opt=paths=source_relative \
+//               proto/streampulse.proto
+//
+//   2. Implement notifier.Transport with the generated client:
+//
+//        type GRPCTransport struct{ client streampulsev1.NotificationServiceClient }
+//
+//        func (t *GRPCTransport) Send(ctx context.Context, e pix.CreditEvent) error {
+//            _, err := t.client.PushCredit(ctx, &streampulsev1.CreditNotification{
+//                TransactionId: e.TransactionID,
+//                AccountId:     e.AccountID.String(),
+//                AmountCents:   e.Amount.Cents(),
+//                EndToEndId:    e.EndToEndID,
+//                OccurredAt:    e.OccurredAt.UTC().Format(time.RFC3339),
+//            })
+//            return err
+//        }
+//        func (t *GRPCTransport) Name() string { return "grpc" }
+//
+//   3. Wire it in cmd/ledgergo/main.go in place of the HTTP/log transport.
+//
+// The use case never changes: it only ever sees the notifier.Transport interface.
+service NotificationService {
+  rpc PushCredit(CreditNotification) returns (PushAck);
+}
+
+message CreditNotification {
+  string transaction_id = 1;
+  string account_id = 2;
+  int64 amount_cents = 3; // centavos, never a float
+  string end_to_end_id = 4;
+  string occurred_at = 5; // RFC3339
+}
+
+message PushAck {
+  bool delivered = 1;
+}
+
